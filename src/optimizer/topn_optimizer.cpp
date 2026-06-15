@@ -38,20 +38,9 @@ bool TopN::CanOptimize(LogicalOperator &op, optional_ptr<ClientContext> context)
 			child_op->EstimateCardinality(*context);
 		}
 
-		if (child_op->has_estimated_cardinality) {
-			// only check if we should switch to full sorting if we have estimated cardinality
-			auto constant_limit = static_cast<double>(limit.limit_val.GetConstantValue());
-			if (limit.offset_val.Type() == LimitNodeType::CONSTANT_VALUE) {
-				constant_limit += static_cast<double>(limit.offset_val.GetConstantValue());
-			}
-			auto child_card = static_cast<double>(child_op->estimated_cardinality);
-
-			// if the limit is > 0.7% of the child cardinality, sorting the whole table is faster
-			bool limit_is_large = constant_limit > 5000;
-			if (constant_limit > child_card * 0.007 && limit_is_large) {
-				return false;
-			}
-		}
+		// [pivot] An ORDER BY under a constant LIMIT always becomes a Top-N, whatever the limit is
+		// relative to the child's cardinality. Pivot plans its own Top-N from the logical one, which
+		// keeps limit + offset rows per worker, and it does not translate a LIMIT above an ORDER BY.
 
 		while (child_op->type == LogicalOperatorType::LOGICAL_PROJECTION) {
 			D_ASSERT(!child_op->children.empty());
