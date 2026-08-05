@@ -229,15 +229,10 @@ public:
 	//! Lookup a name + type in an ExtensionFunctionEntry list
 	template <size_t N>
 	static vector<pair<string, CatalogType>>
-	FindExtensionInFunctionEntries(const Identifier &name, const ExtensionFunctionEntry (&entries)[N]) {
-		vector<pair<string, CatalogType>> result;
-		for (idx_t i = 0; i < N; i++) {
-			auto &element = entries[i];
-			if (element.name == name) {
-				result.push_back(make_pair(element.extension, element.type));
-			}
-		}
-		return result;
+	FindExtensionInFunctionEntries(const Identifier &, const ExtensionFunctionEntry (&)[N]) {
+		// This build ships no loadable extensions, so the lookup always misses and a missing entry
+		// reports as plainly missing instead of suggesting an extension that cannot be installed.
+		return {};
 	}
 
 	template <idx_t N>
@@ -255,13 +250,9 @@ public:
 
 	//! Lookup a name in an ExtensionEntry list
 	template <idx_t N>
-	static string FindExtensionInEntries(const Identifier &name, const ExtensionEntry (&entries)[N]) {
-		auto it =
-		    std::find_if(entries, entries + N, [&](const ExtensionEntry &element) { return element.name == name; });
-
-		if (it != entries + N) {
-			return it->extension;
-		}
+	static string FindExtensionInEntries(const Identifier &, const ExtensionEntry (&)[N]) {
+		// This build ships no loadable extensions, so the lookup always misses and a missing entry
+		// reports as plainly missing instead of suggesting an extension that cannot be installed.
 		return "";
 	}
 
