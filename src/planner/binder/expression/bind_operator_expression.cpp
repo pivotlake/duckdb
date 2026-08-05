@@ -305,9 +305,26 @@ BindResult ExpressionBinder::BindExpression(OperatorExpression &op, idx_t depth)
 	case ExpressionType::ARRAY_CONSTRUCTOR:
 		function_name = "list_value";
 		break;
-	case ExpressionType::ARROW:
-		function_name = "json_extract";
+	case ExpressionType::ARROW: {
+		// On a VARIANT, `->` reads a field exactly as `.` does, so it binds to variant_extract and
+		// both spellings produce the same expression. Projection pushdown can fold a variant_extract
+		// into a scan's column ids, while json_extract is an opaque scalar call to that pass.
+		D_ASSERT(children.size() == 2);
+		if (children[0]->GetReturnType().id() == LogicalTypeId::VARIANT) {
+			function_name = "variant_extract";
+			// the field is named by a string, exactly as `.` names it
+			auto &key = *children[1];
+			if (key.GetExpressionClass() == ExpressionClass::BOUND_CONSTANT) {
+				auto &key_constant = key.Cast<BoundConstantExpression>();
+				if (!key_constant.GetValue().IsNull()) {
+					children[1] = key_constant.WithValue(Value(key_constant.GetValue().ToString()));
+				}
+			}
+		} else {
+			function_name = "json_extract";
+		}
 		break;
+	}
 	case ExpressionType::OPERATOR_TRY:
 	case ExpressionType::OPERATOR_HAS_ERROR: {
 		auto &expr = *children[0];
