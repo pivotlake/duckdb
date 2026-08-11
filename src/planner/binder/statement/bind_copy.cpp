@@ -25,6 +25,7 @@
 #include "duckdb/planner/binder.hpp"
 #include "duckdb/planner/expression/bound_reference_expression.hpp"
 #include "duckdb/planner/operator/logical_column_data_get.hpp"
+#include "duckdb/planner/operator/logical_copy_from_stdin.hpp"
 #include "duckdb/planner/operator/logical_copy_to_file.hpp"
 #include "duckdb/planner/operator/logical_get.hpp"
 #include "duckdb/planner/operator/logical_projection.hpp"
@@ -864,6 +865,61 @@ BoundStatement Binder::Bind(CopyStatement &stmt, CopyToType copy_to_type) {
 	BindCopyFormat(*stmt.info);
 	if (stmt.info->is_from && stmt.info->parsed_options.find("partition_path") != stmt.info->parsed_options.end()) {
 		throw InvalidInputException("Option partition_path is not supported for reading - only for writing");
+	}
+
+	if (stmt.info->is_from && stmt.info->file_path == "/dev/stdin") {
+		// COPY <table> FROM STDIN: the rows arrive over the client protocol, so no copy function can
+		// read them here. The target table and column list are bound like an INSERT, and the statement
+		// is planned as its own leaf operator. The engine consuming the plan runs the ingest.
+		BoundStatement result;
+		result.types = {LogicalType::BIGINT};
+		result.names = {"Count"};
+
+		if (stmt.info->Table().empty()) {
+			throw ParserException("COPY FROM requires a table name to be specified");
+		}
+		stmt.info->SetQualifiedName(BindTableName(stmt.info->GetQualifiedName()));
+		auto &table = Catalog::GetEntry<TableCatalogEntry>(context, stmt.info->GetQualifiedName());
+		GetStatementProperties().RegisterDBModify(table.catalog, context, DatabaseModificationType::INSERT_DATA);
+
+		vector<idx_t> column_indexes;
+		for (auto &name : stmt.info->select_list) {
+			if (!table.GetColumns().ColumnExists(name)) {
+				throw BinderException("Column \"%s\" of table \"%s\" does not exist", name.GetIdentifierName(),
+				                      table.name.GetIdentifierName());
+			}
+			Identifier column_name = name;
+			auto index = table.GetColumns().GetColumnIndex(column_name).index;
+			if (std::find(column_indexes.begin(), column_indexes.end(), index) != column_indexes.end()) {
+				throw BinderException("Duplicate column name \"%s\" in COPY", name.GetIdentifierName());
+			}
+			column_indexes.push_back(index);
+		}
+
+		// Only a format the statement spelled out travels. An auto-detected one is a guess off the
+		// pseudo path, which carries no information.
+		string format = stmt.info->is_format_auto_detected ? string() : stmt.info->format;
+		// the parser hands over an option written as a constant already bound, and any other as an expression
+		vector<pair<string, vector<Value>>> options;
+		for (auto &[option_name, option_values] : stmt.info->options) {
+			options.emplace_back(StringUtil::Lower(option_name.GetIdentifierName()), option_values);
+		}
+		for (auto &[option_name, option_expression] : stmt.info->parsed_options) {
+			options.emplace_back(
+			    StringUtil::Lower(option_name.GetIdentifierName()),
+			    BindCopyOption(context, *this, option_name, option_expression,
+			                   TableFunctionBinder::IdentifierConversionPolicy::FOLLOW_SETTING));
+		}
+		std::sort(options.begin(), options.end(),
+		          [](const pair<string, vector<Value>> &a, const pair<string, vector<Value>> &b) {
+			          return a.first < b.first;
+		          });
+		result.plan = make_uniq<LogicalCopyFromStdin>(table, std::move(column_indexes), std::move(format),
+		                                              std::move(options));
+
+		auto &properties = GetStatementProperties();
+		properties.return_type = StatementReturnType::NOTHING;
+		return result;
 	}
 
 	if (!stmt.info->is_from && !stmt.info->select_statement) {
