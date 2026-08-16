@@ -31,7 +31,12 @@ using std::move;
 #define DEFAULT_SCHEMA  "main"
 #define INVALID_SCHEMA  ""
 #define INVALID_CATALOG ""
-#define SYSTEM_CATALOG  "system"
+// The catalog holding the built-in functions and types. Pivot serves a `system`
+// schema of its own, and while this catalog was named `system` too, a reference
+// like `system.tables` bound to the catalog instead of that schema. Renaming it
+// is what lets those references bind, and costs nothing: every reference to
+// this catalog is internal and goes through the name below.
+#define SYSTEM_CATALOG  "__duckdb_system"
 #define TEMP_CATALOG    "temp"
 #define IN_MEMORY_PATH  ":memory:"
 
