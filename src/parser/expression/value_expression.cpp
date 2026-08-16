@@ -73,7 +73,7 @@ static unique_ptr<ParsedExpression> StringCast(const Value &value) {
 }
 
 static unique_ptr<ParsedExpression> ListValueExpression(vector<unique_ptr<ParsedExpression>> children) {
-	return make_uniq<FunctionExpression>(QualifiedName("system", "main", "list_value"), std::move(children));
+	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "list_value"), std::move(children));
 }
 
 static vector<unique_ptr<ParsedExpression>> ChildExpressions(const vector<Value> &values) {
@@ -92,7 +92,7 @@ static unique_ptr<ParsedExpression> NamedArgument(const Identifier &name, const 
 	child->SetAlias(name);
 	vector<FunctionArgument> arguments;
 	arguments.emplace_back(name, std::move(child));
-	return make_uniq<FunctionExpression>(QualifiedName("system", "main", Identifier(function_name)),
+	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", Identifier(function_name)),
 	                                     std::move(arguments));
 }
 
@@ -100,7 +100,7 @@ static unique_ptr<ParsedExpression> StructExpression(const Value &value) {
 	auto &type = value.type();
 	auto &children = StructValue::GetChildren(value);
 	if (StructType::IsUnnamed(type)) {
-		return make_uniq<FunctionExpression>(QualifiedName("system", "main", "row"), ChildExpressions(children));
+		return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "row"), ChildExpressions(children));
 	}
 	vector<FunctionArgument> arguments;
 	for (idx_t i = 0; i < children.size(); i++) {
@@ -109,7 +109,7 @@ static unique_ptr<ParsedExpression> StructExpression(const Value &value) {
 		child->SetAlias(name);
 		arguments.emplace_back(name, std::move(child));
 	}
-	return make_uniq<FunctionExpression>(QualifiedName("system", "main", "struct_pack"), std::move(arguments));
+	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "struct_pack"), std::move(arguments));
 }
 
 static unique_ptr<ParsedExpression> MapExpression(const Value &value) {
@@ -125,11 +125,11 @@ static unique_ptr<ParsedExpression> MapExpression(const Value &value) {
 	arguments.push_back(ListValueExpression(std::move(values)));
 	// the map constructor cannot reproduce empty or NULL-only key/value types
 	return CastTo(value.type(),
-	              make_uniq<FunctionExpression>(QualifiedName("system", "main", "map"), std::move(arguments)));
+	              make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "map"), std::move(arguments)));
 }
 
 static unique_ptr<ParsedExpression> ValueFunction(const string &name, vector<unique_ptr<ParsedExpression>> arguments) {
-	return make_uniq<FunctionExpression>(QualifiedName("system", "main", Identifier(name)), std::move(arguments));
+	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", Identifier(name)), std::move(arguments));
 }
 
 static unique_ptr<ParsedExpression> IntervalExpression(const interval_t &value) {
@@ -247,7 +247,7 @@ static unique_ptr<ParsedExpression> NestedValueExpression(const LogicalType &typ
 		vector<FunctionArgument> arguments;
 		arguments.emplace_back(UnionType::GetMemberName(type, 0), std::move(child));
 		unique_ptr<ParsedExpression> result =
-		    make_uniq<FunctionExpression>(QualifiedName("system", "main", "union_value"), std::move(arguments));
+		    make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "union_value"), std::move(arguments));
 		return type.HasAlias() ? CastTo(type, std::move(result)) : std::move(result);
 	}
 	vector<FunctionArgument> arguments;
@@ -287,7 +287,7 @@ static unique_ptr<ParsedExpression> NestedValueExpression(const LogicalType &typ
 		arguments.emplace_back(name, std::move(child));
 	}
 	unique_ptr<ParsedExpression> result =
-	    make_uniq<FunctionExpression>(QualifiedName("system", "main", Identifier(function)), std::move(arguments));
+	    make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", Identifier(function)), std::move(arguments));
 	return type.HasAlias() ? CastTo(type, std::move(result)) : std::move(result);
 }
 
@@ -413,7 +413,7 @@ unique_ptr<ParsedExpression> ConstantExpression::FromValue(const Value &value) {
 		if (children.empty()) {
 			return CastTo(type, ListValueExpression({}));
 		}
-		return CastTo(type, make_uniq<FunctionExpression>(QualifiedName("system", "main", "array_value"),
+		return CastTo(type, make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "array_value"),
 		                                                  ChildExpressions(children)));
 	}
 	case LogicalTypeId::MAP:

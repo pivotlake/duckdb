@@ -19,7 +19,7 @@ static bool IsOptimizerFunctionQualification(const FUNCTION &function) {
 	if (function.GetCatalogName().empty() && function.GetSchemaName().empty()) {
 		return true;
 	}
-	return function.GetCatalogName() == "system" && function.GetSchemaName() == "main";
+	return function.GetCatalogName() == SYSTEM_CATALOG && function.GetSchemaName() == "main";
 }
 
 BoundExpressionSQLExportResult BoundExpressionSQLExportState::ExportLambda(const BoundLambdaExpression &lambda,

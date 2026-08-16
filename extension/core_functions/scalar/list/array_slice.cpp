@@ -444,7 +444,7 @@ unique_ptr<ParsedExpression> ArraySliceUnbind(FunctionUnbindInput &input) {
 		} else if (child.GetExpressionClass() == ExpressionClass::BOUND_FUNCTION) {
 			auto &function = child.Cast<BoundFunctionExpression>();
 			auto &definition = function.Function().GetDefinition();
-			if (definition && definition->GetQualifiedName() == QualifiedName("system", "main", "list_value") &&
+			if (definition && definition->GetQualifiedName() == QualifiedName(SYSTEM_CATALOG, "main", "list_value") &&
 			    function.GetChildren().empty()) {
 				continue;
 			}
