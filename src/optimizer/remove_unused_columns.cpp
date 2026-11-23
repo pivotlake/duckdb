@@ -754,6 +754,10 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 
 	//! for each filter that was pushed down - convert them into an expression
 	vector<unique_ptr<Expression>> filter_expressions;
+	// [pivot] The filters that name no column yet, by the index they are pushed under, and a reference to
+	// each one's column, which has to outlive the bindings recorded from it.
+	unordered_set<ProjectionIndex> unbound_filter_indexes;
+	vector<unique_ptr<Expression>> unbound_filter_columns;
 	for (auto &entry : get.table_filters) {
 		auto filter_idx = entry.GetIndex();
 		auto &filter = entry.Filter();
@@ -765,7 +769,12 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 		//! Convert the filter to an expression, so we can visit it
 		auto filter_expr = filter.ToExpression(*column_ref);
 		if (filter_expr->IsScalar()) {
-			filter_expr = std::move(column_ref);
+			// [pivot] The filter names no column yet (a dynamic filter whose bound is not set). It stays a
+			// table filter: only its column is recorded as referenced, so that the column is kept.
+			unbound_filter_indexes.insert(filter_idx);
+			unbound_filter_columns.push_back(std::move(column_ref));
+			VisitExpression(&unbound_filter_columns.back());
+			continue;
 		}
 		filter_expressions.push_back(std::move(filter_expr));
 		//! Now visit the filter to add to the 'column_references'
@@ -843,14 +852,19 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 			old_to_new_pos[original_ids[new_pos]] = ProjectionIndex(new_pos);
 		}
 		TableFilterSet remapped_filters;
+		unordered_set<ProjectionIndex> remapped_unbound_filter_indexes;
 		for (auto &entry : get.table_filters) {
 			auto it = old_to_new_pos.find(entry.GetIndex());
 			if (it == old_to_new_pos.end()) {
 				throw InternalException("RemoveUnusedColumns: removed a filter column");
 			}
+			if (unbound_filter_indexes.count(entry.GetIndex())) {
+				remapped_unbound_filter_indexes.insert(it->second);
+			}
 			remapped_filters.PushFilter(it->second, entry.TakeFilter());
 		}
 		get.table_filters = std::move(remapped_filters);
+		unbound_filter_indexes = std::move(remapped_unbound_filter_indexes);
 	}
 
 	if (has_pushdown_extract && !filter_expressions.empty()) {
@@ -860,11 +874,32 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 		auto filter = make_uniq_base<LogicalOperator, LogicalFilter>();
 		filter->expressions = std::move(filter_expressions);
 		filter->children.push_back(std::move(op_ref));
+		// [pivot] The filters that name no column yet are not among the expressions being re-pushed. They
+		// are taken off the scan, which accepts pushed filters only while it has none, and put back after.
+		TableFilterSet unbound_filters;
+		for (auto &entry : get.table_filters) {
+			if (unbound_filter_indexes.count(entry.GetIndex())) {
+				unbound_filters.PushFilter(entry.GetIndex(), entry.TakeFilter());
+			}
+		}
 		get.table_filters.ClearFilters();
 
 		// try to push filters back into the table scan
 		FilterPushdown pushdown(optimizer);
 		op_ref = pushdown.Rewrite(std::move(filter));
+
+		// [pivot] The re-push leaves the scan under the filters it could not push, or replaces the plan
+		// when a filter can never pass, in which case there is no scan left to filter.
+		reference<LogicalOperator> scan = *op_ref;
+		while (scan.get().type == LogicalOperatorType::LOGICAL_FILTER) {
+			scan = *scan.get().children[0];
+		}
+		if (scan.get().type == LogicalOperatorType::LOGICAL_GET) {
+			auto &scan_filters = scan.get().Cast<LogicalGet>().table_filters;
+			for (auto &entry : unbound_filters) {
+				scan_filters.PushFilter(entry.GetIndex(), entry.TakeFilter());
+			}
+		}
 		return;
 	}
 
