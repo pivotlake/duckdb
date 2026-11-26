@@ -50,7 +50,8 @@ vector<unique_ptr<Rule>> ExpressionRewriter::CreateDefaultRules(ExpressionRewrit
 	rules.push_back(make_uniq<DistinctAggregateOptimizer>(rewriter));
 	rules.push_back(make_uniq<DistinctWindowedOptimizer>(rewriter));
 	rules.push_back(make_uniq<RegexOptimizationRule>(rewriter));
-	rules.push_back(make_uniq<RegexpReplaceExtractRule>(rewriter));
+	// [pivot] RegexpReplaceExtractRule is left out. It turns a regexp_replace into a regexp_extract, which
+	// pivot does not run.
 	rules.push_back(make_uniq<EmptyNeedleRemovalRule>(rewriter));
 	rules.push_back(make_uniq<NoopReplaceRemovalRule>(rewriter));
 	rules.push_back(make_uniq<EnumComparisonRule>(rewriter));
