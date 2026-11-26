@@ -31,6 +31,7 @@
 #include "duckdb/optimizer/limit_pushdown.hpp"
 #include "duckdb/optimizer/mark_join_simplifier.hpp"
 #include "duckdb/optimizer/regex_range_filter.hpp"
+#include "duckdb/optimizer/remove_derived_groups.hpp"
 #include "duckdb/optimizer/remove_duplicate_groups.hpp"
 #include "duckdb/optimizer/remove_redundant_distinct.hpp"
 #include "duckdb/optimizer/remove_redundant_order.hpp"
@@ -482,6 +483,12 @@ void Optimizer::RunBuiltInOptimizers() {
 	RunOptimizer(OptimizerType::DUPLICATE_GROUPS, [&]() {
 		RemoveDuplicateGroups remove(*this);
 		remove.VisitOperator(*plan);
+	});
+
+	// Remove groups that are functionally determined by other groups (e.g. GROUP BY x, x - 1)
+	RunOptimizer(OptimizerType::DERIVED_GROUPS, [&]() {
+		RemoveDerivedGroups remove(*this);
+		plan = remove.Optimize(std::move(plan));
 	});
 
 	// then we extract common subexpressions inside the different operators
