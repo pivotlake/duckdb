@@ -43,15 +43,9 @@ void FilterPushdown::CheckMarkToSemi(LogicalOperator &op, const unordered_set<Ta
 	}
 
 	switch (op.type) {
-	case LogicalOperatorType::LOGICAL_DELIM_JOIN: {
-		auto &join = op.Cast<LogicalComparisonJoin>();
-		if (join.join_type == JoinType::MARK) {
-			// Duplicate-eliminated correlated subqueries must keep MARK semantics; converting to SEMI can drop
-			// correlation for nested RHS shapes (issue #22267).
-			join.convert_mark_to_semi = false;
-		}
-		break;
-	}
+	// [pivot] A delim join converts like a comparison join. Pivot keeps correlated subqueries as
+	// delim joins and runs them as SEMI and ANTI joins, not as MARK joins.
+	case LogicalOperatorType::LOGICAL_DELIM_JOIN:
 	case LogicalOperatorType::LOGICAL_COMPARISON_JOIN: {
 		auto &join = op.Cast<LogicalComparisonJoin>();
 		if (join.join_type != JoinType::MARK) {
