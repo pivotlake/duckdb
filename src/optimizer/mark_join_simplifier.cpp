@@ -318,12 +318,14 @@ static void ApplyMarkJoinConversion(Optimizer &optimizer, unique_ptr<LogicalOper
 bool MarkJoinSimplifier::TrySimplify(unique_ptr<LogicalOperator> &op, NotNullExpressionAnalyzer &nullability,
                                      BindingReplacementGraph &replacements) {
 	auto &filter = op->Cast<LogicalFilter>();
-	if (filter.children[0]->type != LogicalOperatorType::LOGICAL_COMPARISON_JOIN) {
+	// [pivot] A delim join is simplified like a comparison join. Pivot keeps correlated subqueries as
+	// delim joins and runs them as SEMI and ANTI joins, not as MARK joins.
+	if (filter.children[0]->type != LogicalOperatorType::LOGICAL_COMPARISON_JOIN &&
+	    filter.children[0]->type != LogicalOperatorType::LOGICAL_DELIM_JOIN) {
 		return false;
 	}
 	auto &join = filter.children[0]->Cast<LogicalComparisonJoin>();
-	if (join.join_type != JoinType::MARK || !join.duplicate_eliminated_columns.empty()) {
-		// Retain unresolved correlation and DELIM semantics (issue #22267).
+	if (join.join_type != JoinType::MARK) {
 		return false;
 	}
 	const ColumnBinding marker(join.mark_index, ProjectionIndex(0));
