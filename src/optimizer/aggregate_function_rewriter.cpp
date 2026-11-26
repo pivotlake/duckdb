@@ -126,58 +126,9 @@ public:
 	}
 
 	bool ShouldRewrite(const LogicalAggregate &aggr, Expression &expr) override {
-		auto &child_type = expr.Cast<BoundAggregateExpression>().GetChildren()[0]->GetReturnType();
-		if (child_type.id() == LogicalTypeId::DECIMAL && Decimal::IsWide(DecimalType::GetWidth(child_type))) {
-			// the wide avg divides its exact sum before the result becomes a DOUBLE, SUM / COUNT would overflow it
-			return false;
-		}
-		if (aggr.groups.empty()) {
-			return true;
-		}
-		if (optimizer.OptimizerDisabled(OptimizerType::COMMON_AGGREGATE)) {
-			return false;
-		}
-		auto &child = *expr.Cast<BoundAggregateExpression>().GetChildren()[0];
-		FunctionBinder binder(optimizer.context);
-		vector<unique_ptr<Expression>> sum_args;
-		sum_args.push_back(child.Copy());
-		auto sum = binder.BindAggregateFunction(
-		    GetBuiltinAggregateFunction(optimizer.context, "sum", {child.GetReturnType()}), std::move(sum_args));
-		vector<unique_ptr<Expression>> count_args;
-		count_args.push_back(child.Copy());
-		auto count = binder.BindAggregateFunction(
-		    GetBuiltinAggregateFunction(optimizer.context, "count", {child.GetReturnType()}), std::move(count_args));
-
-		D_ASSERT(aggr.children.size() == 1);
-		auto is_not_null = [&](const Expression &input) {
-			if (input.GetExpressionClass() == ExpressionClass::BOUND_CONSTANT) {
-				return !input.Cast<BoundConstantExpression>().GetValue().IsNull();
-			}
-			return nullability.IsNotNull(*aggr.children[0], input);
-		};
-		const auto can_share_count =
-		    !optimizer.OptimizerDisabled(OptimizerType::STATISTICS_PROPAGATION) && is_not_null(child);
-		for (auto &other : aggr.expressions) {
-			// Identical AVGs already share their native state.
-			if (expr.Equals(*other)) {
-				continue;
-			}
-			if (sum->Equals(*other) || count->Equals(*other)) {
-				return true;
-			}
-			if (!can_share_count || other->IsVolatile()) {
-				continue;
-			}
-			vector<reference<Expression>> bindings;
-			if (!count_matcher->Match(*other, bindings) && !matcher->Match(*other, bindings)) {
-				continue;
-			}
-			auto &children = other->Cast<BoundAggregateExpression>().GetChildren();
-			if (children.empty() || (children.size() == 1 && is_not_null(*children[0]))) {
-				return true;
-			}
-		}
-		return false;
+		// [pivot] Every AVG becomes SUM / COUNT, also where the two share no state with another aggregate.
+		// Pivot computes sums and counts and has no average of its own.
+		return true;
 	}
 
 	unique_ptr<Expression> Rewrite(unique_ptr<Expression> &expr, vector<reference<Expression>> &bindings,
