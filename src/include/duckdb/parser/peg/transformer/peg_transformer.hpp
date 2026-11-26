@@ -1087,6 +1087,10 @@ public:
 	                                                                  GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeWithoutRuleTrampoline(PEGTransformer &transformer,
 	                                                                     GeneratedTransformProcess &process);
+	static arena_ptr<TransformResultValue> FinalizeCompactStatementTrampoline(PEGTransformer &transformer,
+	                                                                          GeneratedTransformProcess &process);
+	static arena_ptr<TransformResultValue> FinalizeCompactFinalTrampoline(PEGTransformer &transformer,
+	                                                                      GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeConnectStatementTrampoline(PEGTransformer &transformer,
 	                                                                          GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeDisconnectStatementTrampoline(PEGTransformer &transformer,
@@ -1465,6 +1469,10 @@ public:
 	                                                                        GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeEnumStringLiteralListTrampoline(PEGTransformer &transformer,
 	                                                                               GeneratedTransformProcess &process);
+	static arena_ptr<TransformResultValue> FinalizeCreateUserStatementTrampoline(PEGTransformer &transformer,
+	                                                                             GeneratedTransformProcess &process);
+	static arena_ptr<TransformResultValue> FinalizeCreateUserPasswordTrampoline(PEGTransformer &transformer,
+	                                                                            GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeCreateViewStmtTrampoline(PEGTransformer &transformer,
 	                                                                        GeneratedTransformProcess &process);
 	static arena_ptr<TransformResultValue> FinalizeCreateRecursiveTrampoline(PEGTransformer &transformer,
@@ -2970,6 +2978,10 @@ public:
 	static bool TransformTimeZone(PEGTransformer &transformer, const bool &with_or_without);
 	static bool TransformWithRule(PEGTransformer &transformer);
 	static bool TransformWithoutRule(PEGTransformer &transformer);
+	static unique_ptr<SQLStatement> TransformCompactStatement(PEGTransformer &transformer,
+	                                                          const QualifiedName &qualified_name,
+	                                                          const optional<bool> &compact_final);
+	static bool TransformCompactFinal(PEGTransformer &transformer);
 	static unique_ptr<SQLStatement> TransformConnectStatement(PEGTransformer &transformer,
 	                                                          optional<unique_ptr<ConnectInfo>> session_target);
 	static unique_ptr<SQLStatement> TransformDisconnectStatement(PEGTransformer &transformer);
@@ -3317,6 +3329,9 @@ public:
 	static unique_ptr<CreateTypeInfo> TransformEnumStringLiteralList(PEGTransformer &transformer,
 	                                                                 const optional<vector<string>> &string_literal,
 	                                                                 const optional<vector<int64_t>> &array_bounds);
+	static unique_ptr<SQLStatement> TransformCreateUserStatement(PEGTransformer &transformer, const Identifier &col_id,
+	                                                             const optional<string> &create_user_password);
+	static string TransformCreateUserPassword(PEGTransformer &transformer, const string &string_literal);
 	static unique_ptr<CreateStatement>
 	TransformCreateViewStmt(PEGTransformer &transformer, const optional<bool> &create_secure,
 	                        const optional<bool> &create_recursive, const optional<bool> &if_not_exists,

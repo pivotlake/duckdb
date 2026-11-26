@@ -396,6 +396,8 @@ void Planner::CreatePlan(unique_ptr<SQLStatement> statement) {
 	case StatementType::CONNECT_STATEMENT:
 	case StatementType::DISCONNECT_STATEMENT:
 	case StatementType::EXTERNAL_RESOURCE_STATEMENT:
+	case StatementType::COMPACT_STATEMENT:
+	case StatementType::CREATE_USER_STATEMENT:
 		CreatePlan(*statement);
 		break;
 	case StatementType::EXECUTE_STATEMENT:

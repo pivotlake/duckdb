@@ -79,6 +79,8 @@ SQLStatement:
     - TruncateStatement
     - DetachStatement
     - DisconnectStatement
+    - CompactStatement
+    - CreateUserStatement
     - DropStatement
     - DropMemberStatement
     - ExecuteStatement
@@ -1086,6 +1088,7 @@ String:
   by_value: false
   rules:
     - StringLiteral
+    - CreateUserPassword
     - ExternalResourceType
     - ExternalResourceTypeName
     - ShowExternalResourcesType
@@ -1242,6 +1245,7 @@ Bool:
     - IncludeOrExcludeNulls
     - AnalyzeVerbose
     - CheckpointForce
+    - CompactFinal
     - IfNotExists
     - OrReplace
     - InstallAndLoad

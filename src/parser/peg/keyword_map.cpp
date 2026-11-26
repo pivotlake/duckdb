@@ -129,6 +129,7 @@ DefaultKeywordMaps DuckDBKeywordHelper::InitializeKeywordMaps() {
 	unreserved_keyword_map.insert("comments");
 	unreserved_keyword_map.insert("commit");
 	unreserved_keyword_map.insert("committed");
+	unreserved_keyword_map.insert("compact");
 	unreserved_keyword_map.insert("compression");
 	unreserved_keyword_map.insert("configuration");
 	unreserved_keyword_map.insert("conflict");
@@ -193,6 +194,7 @@ DefaultKeywordMaps DuckDBKeywordHelper::InitializeKeywordMaps() {
 	unreserved_keyword_map.insert("external");
 	unreserved_keyword_map.insert("family");
 	unreserved_keyword_map.insert("filter");
+	unreserved_keyword_map.insert("final");
 	unreserved_keyword_map.insert("first");
 	unreserved_keyword_map.insert("following");
 	unreserved_keyword_map.insert("force");
@@ -610,6 +612,7 @@ DefaultKeywordMaps DuckDBKeywordHelper::InitializeKeywordMaps() {
 	bare_label_keyword_map.insert("comments");
 	bare_label_keyword_map.insert("commit");
 	bare_label_keyword_map.insert("committed");
+	bare_label_keyword_map.insert("compact");
 	bare_label_keyword_map.insert("compression");
 	bare_label_keyword_map.insert("configuration");
 	bare_label_keyword_map.insert("conflict");
@@ -669,6 +672,7 @@ DefaultKeywordMaps DuckDBKeywordHelper::InitializeKeywordMaps() {
 	bare_label_keyword_map.insert("external");
 	bare_label_keyword_map.insert("extract");
 	bare_label_keyword_map.insert("family");
+	bare_label_keyword_map.insert("final");
 	bare_label_keyword_map.insert("first");
 	bare_label_keyword_map.insert("float");
 	bare_label_keyword_map.insert("following");

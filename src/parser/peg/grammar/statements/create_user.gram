@@ -1,0 +1,2 @@
+CreateUserStatement <- 'CREATE' 'USER' ColId CreateUserPassword?
+CreateUserPassword <- 'PASSWORD' StringLiteral

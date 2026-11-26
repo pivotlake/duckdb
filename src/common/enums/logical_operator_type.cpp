@@ -142,6 +142,12 @@ string LogicalOperatorToString(LogicalOperatorType type) {
 		return "DISCONNECT";
 	case LogicalOperatorType::LOGICAL_EXTERNAL_RESOURCE:
 		return "EXTERNAL_RESOURCE";
+	case LogicalOperatorType::LOGICAL_COMPACT:
+		return "COMPACT";
+	case LogicalOperatorType::LOGICAL_CREATE_USER:
+		return "CREATE_USER";
+	case LogicalOperatorType::LOGICAL_COPY_FROM_STDIN:
+		return "COPY_FROM_STDIN";
 	case LogicalOperatorType::LOGICAL_PIVOT_MATERIALIZE:
 		return "PIVOT_MATERIALIZE";
 	}

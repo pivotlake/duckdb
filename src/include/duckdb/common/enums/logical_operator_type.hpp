@@ -116,6 +116,9 @@ enum class LogicalOperatorType : uint8_t {
 	// -----------------------------
 	// Pivot
 	// -----------------------------
+	LOGICAL_COMPACT = 240,
+	LOGICAL_CREATE_USER = 241,
+	LOGICAL_COPY_FROM_STDIN = 242,
 	LOGICAL_PIVOT_MATERIALIZE = 243,
 
 	LOGICAL_EXTENSION_OPERATOR = 255

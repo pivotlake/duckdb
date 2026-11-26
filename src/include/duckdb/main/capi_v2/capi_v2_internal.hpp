@@ -196,7 +196,9 @@ DUCKDB_V2_ASSERT_STATEMENT_TYPE(DISCONNECT);
 DUCKDB_V2_ASSERT_STATEMENT_TYPE(EXTERNAL_RESOURCE);
 DUCKDB_V2_ASSERT_STATEMENT_TYPE(PASSTHROUGH);
 #undef DUCKDB_V2_ASSERT_STATEMENT_TYPE
-static_assert(static_cast<uint8_t>(StatementType::ENUM_SIZE) == DUCKDB_V2_STATEMENT_TYPE_PASSTHROUGH + 1,
+// COMPACT and CREATE USER follow the mirrored statement types. Only the engine consuming the plan runs them, so
+// the v2 spec has no id for either.
+static_assert(static_cast<uint8_t>(StatementType::ENUM_SIZE) == DUCKDB_V2_STATEMENT_TYPE_PASSTHROUGH + 3,
               "a StatementType was added: give it a DUCKDB_V2_STATEMENT_TYPE id in the v2 spec and pin it above");
 inline auto Convert(StatementType type) -> DUCKDB_V2_STATEMENT_TYPE {
 	return static_cast<DUCKDB_V2_STATEMENT_TYPE>(type);
