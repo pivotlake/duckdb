@@ -57,6 +57,7 @@ add_library_unity(
   join_build_properties.cpp
   recursive_join_planning.cpp
   regex_range_filter.cpp
+  remove_derived_groups.cpp
   remove_duplicate_groups.cpp
   remove_redundant_distinct.cpp
   remove_redundant_order.cpp
