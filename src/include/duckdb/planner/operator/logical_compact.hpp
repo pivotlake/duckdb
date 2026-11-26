@@ -22,8 +22,7 @@ public:
 
 public:
 	LogicalCompact(QualifiedName table_p, bool final_sweep_p)
-	    : LogicalOperator(LogicalOperatorType::LOGICAL_COMPACT), table(std::move(table_p)),
-	      final_sweep(final_sweep_p) {
+	    : LogicalOperator(LogicalOperatorType::LOGICAL_COMPACT), table(std::move(table_p)), final_sweep(final_sweep_p) {
 	}
 
 	//! The table to compact; absent catalog/schema parts are empty strings.

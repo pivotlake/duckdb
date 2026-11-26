@@ -260,9 +260,8 @@ bool LateMaterialization::TryLateMaterialization(unique_ptr<LogicalOperator> &op
 
 	// the final table index emitted must be the table index of the original operator
 	// this ensures any upstream operators that refer to the original get will keep on referring to the correct columns
-	auto final_index = source_operators.empty()
-	                       ? get.table_index
-	                       : source_operators[0].get().Cast<LogicalProjection>().table_index;
+	auto final_index =
+	    source_operators.empty() ? get.table_index : source_operators[0].get().Cast<LogicalProjection>().table_index;
 	// the narrow pipeline keeps running, under a fresh table index
 	ReplaceTopLevelTableIndex(*op, optimizer.binder.GenerateTableIndex());
 

@@ -288,8 +288,8 @@ static unique_ptr<ParsedExpression> NestedValueExpression(const LogicalType &typ
 		child->SetAlias(name);
 		arguments.emplace_back(function == "struct_pack" ? name.AsSet() : name, std::move(child));
 	}
-	unique_ptr<ParsedExpression> result =
-	    make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", Identifier(function)), std::move(arguments));
+	unique_ptr<ParsedExpression> result = make_uniq<FunctionExpression>(
+	    QualifiedName(SYSTEM_CATALOG, "main", Identifier(function)), std::move(arguments));
 	return type.HasAlias() ? CastTo(type, std::move(result)) : std::move(result);
 }
 

@@ -254,8 +254,8 @@ public:
 
 	//! Lookup a name + type in an ExtensionFunctionEntry list
 	template <size_t N>
-	static vector<pair<string, CatalogType>>
-	FindExtensionInFunctionEntries(const Identifier &, const ExtensionFunctionEntry (&)[N]) {
+	static vector<pair<string, CatalogType>> FindExtensionInFunctionEntries(const Identifier &,
+	                                                                        const ExtensionFunctionEntry (&)[N]) {
 		// This build ships no loadable extensions, so the lookup always misses and a missing entry
 		// reports as plainly missing instead of suggesting an extension that cannot be installed.
 		return {};
