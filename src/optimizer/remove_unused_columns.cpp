@@ -1334,8 +1334,11 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 
 	//! for each filter that was pushed down - convert them into an expression
 	vector<unique_ptr<Expression>> filter_expressions;
+	//! The column each of the 'filter_expressions' filters (same size as 'filter_expressions')
+	vector<ProjectionIndex> filter_columns;
 	for (auto &entry : get.table_filters) {
 		auto filter_idx = entry.GetIndex();
+		filter_columns.push_back(filter_idx);
 		auto &filter = entry.Filter();
 		auto &col_id = get.GetColumnIndex(filter_idx);
 		auto column_type = get.GetColumnType(col_id);
@@ -1375,7 +1378,8 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 	// Clear unused ids, include filter columns that are projected out immediately
 	ClearUnusedExpressions(col_sel, get.table_index);
 
-	bool has_pushdown_extract = false;
+	//! The columns that are read as extracted fields instead of as a whole
+	unordered_set<ProjectionIndex> extracted_columns;
 	// Now set the column ids in the LogicalGet using the "selection vector"
 	for (auto &col_sel_idx : col_sel) {
 		auto &logical_column_id = old_column_ids[col_sel_idx];
@@ -1418,7 +1422,7 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 				    new_column_ids.emplace_back(std::move(new_index));
 				    original_ids.emplace_back(col_sel_idx);
 			    }
-			    has_pushdown_extract = true;
+			    extracted_columns.insert(col_sel_idx);
 			    return child_entry->second;
 		    });
 	}
@@ -1432,6 +1436,19 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 	}
 	ApplySecureViewReplacements();
 	get.SetColumnIds(std::move(new_column_ids));
+
+	// [pivot] A filter on a column that is now read as extracted fields no longer has a column to apply to, so it
+	// is taken out of the scan and applied above it. Every other filter stays in the scan: its column is read
+	// as before, and a filter that cannot be written as a condition on its own, such as the dynamic filter of a
+	// Top-N, only exists as a table filter.
+	vector<unique_ptr<Expression>> extracted_column_filters;
+	for (idx_t filter_idx = 0; filter_idx < filter_expressions.size(); filter_idx++) {
+		if (extracted_columns.find(filter_columns[filter_idx]) == extracted_columns.end()) {
+			continue;
+		}
+		extracted_column_filters.push_back(std::move(filter_expressions[filter_idx]));
+		get.table_filters.RemoveFilterByColumnIndex(filter_columns[filter_idx]);
+	}
 
 	// remap table filters so they point towards the new set of ids
 	if (get.table_filters.HasFilters() || get.table_filters.HasMultiColumnFilters()) {
@@ -1492,14 +1509,12 @@ void RemoveUnusedColumns::RemoveColumnsFromLogicalGet(LogicalGet &get, unique_pt
 		}
 	}
 
-	if (has_pushdown_extract && !filter_expressions.empty()) {
-		// if we have performed pushdown extract and we have filter expressions we might have adjusted the filter
-		// expressions remove the table filters and push a filter, then try to re-push the filters with the new set of
-		// projections
+	if (!extracted_column_filters.empty()) {
+		// the filters on the extracted columns were adjusted to read the extracted fields - push a filter with them,
+		// then try to re-push the filters with the new set of projections
 		auto filter = make_uniq_base<LogicalOperator, LogicalFilter>();
-		filter->expressions = std::move(filter_expressions);
+		filter->expressions = std::move(extracted_column_filters);
 		filter->children.push_back(std::move(op_ref));
-		get.table_filters.ClearFilters();
 
 		// try to push filters back into the table scan
 		FilterPushdown pushdown(optimizer);
