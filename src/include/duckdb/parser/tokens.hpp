@@ -24,6 +24,8 @@ class CopyStatement;
 class CreateStatement;
 class DetachStatement;
 class DisconnectStatement;
+class CompactStatement;
+class CreateUserStatement;
 class DeleteStatement;
 class DropStatement;
 class ExtensionStatement;

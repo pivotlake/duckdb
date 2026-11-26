@@ -1,0 +1,2 @@
+CompactStatement <- 'COMPACT' QualifiedName CompactFinal?
+CompactFinal <- 'FINAL'

@@ -4,7 +4,9 @@ add_library_unity(
   bind_alter.cpp
   bind_attach.cpp
   bind_call.cpp
+  bind_compact.cpp
   bind_connect.cpp
+  bind_create_user.cpp
   bind_external_resource.cpp
   bind_copy.cpp
   bind_copy_database.cpp

@@ -41,6 +41,7 @@ comment
 comments
 commit
 committed
+compact
 compression
 configuration
 conflict
@@ -100,6 +101,7 @@ extensions
 external
 extract
 family
+final
 first
 float
 following

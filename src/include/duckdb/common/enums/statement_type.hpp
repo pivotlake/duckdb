@@ -55,6 +55,8 @@ enum class StatementType : uint8_t {
 	DISCONNECT_STATEMENT,
 	EXTERNAL_RESOURCE_STATEMENT,
 	PASSTHROUGH_STATEMENT,
+	COMPACT_STATEMENT,
+	CREATE_USER_STATEMENT,
 	ENUM_SIZE // This has to stay the last entry of the type!
 };
 

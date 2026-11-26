@@ -5,6 +5,7 @@ TopLevelStatement <- Statement? (';'+ / EndOfInput)
 Statement <-
 	ExternalResourceStatement /
 	ExtensionRepositoryStatement /
+	CreateUserStatement /
 	CreateStatement /
 	SelectStatement /
 	SetStatement /
@@ -37,7 +38,8 @@ Statement <-
 	AnalyzeStatement /
 	MergeIntoStatement /
 	ConnectStatement /
-	DisconnectStatement
+	DisconnectStatement /
+	CompactStatement
 
 AnalyzeKeyword <- 'ANALYZE' / 'ANALYSE'
 
@@ -236,6 +238,7 @@ BareLabelKeyword <- 'abort' /
 'comments' /
 'commit' /
 'committed' /
+'compact' /
 'compression' /
 'configuration' /
 'conflict' /
@@ -295,6 +298,7 @@ BareLabelKeyword <- 'abort' /
 'external' /
 'extract' /
 'family' /
+'final' /
 'first' /
 'float' /
 'following' /
@@ -780,6 +784,7 @@ UnreservedKeyword <- 'ABORT' /
 'COMMENTS' /
 'COMMIT' /
 'COMMITTED' /
+'COMPACT' /
 'COMPRESSION' /
 'CONFIGURATION' /
 'CONFLICT' /
@@ -843,6 +848,7 @@ UnreservedKeyword <- 'ABORT' /
 'EXTERNAL' /
 'FAMILY' /
 'FILTER' /
+'FINAL' /
 'FIRST' /
 'FOLLOWING' /
 'FORCE' /
@@ -1179,6 +1185,9 @@ CommentColumn <- 'COLUMN'
 CommentValue <- NullLiteral / StringLiteralValue
 StringLiteralValue <- StringLiteral
 
+CompactStatement <- 'COMPACT' QualifiedName CompactFinal?
+CompactFinal <- 'FINAL'
+
 ConnectStatement <- 'CONNECT' SessionTarget?
 DisconnectStatement <- 'DISCONNECT'
 SessionTarget <- LocalSessionTarget / StringSessionTarget / CatalogSessionTarget
@@ -1464,6 +1473,9 @@ CreateType <- EnumSelectType / EnumStringLiteralList / CreateTypeFromType
 CreateTypeFromType <- Type
 EnumSelectType <- 'ENUM' Parens(SelectStatementInternal)
 EnumStringLiteralList <- 'ENUM' Parens(List(StringLiteral)?) ArrayBounds*
+
+CreateUserStatement <- 'CREATE' 'USER' ColId CreateUserPassword?
+CreateUserPassword <- 'PASSWORD' StringLiteral
 
 CreateViewStmt <- CreateSecure? CreateRecursive? 'VIEW' IfNotExists? QualifiedName InsertColumnList? WithList? 'AS' SelectStatementInternal
 CreateRecursive <- 'RECURSIVE'

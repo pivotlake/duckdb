@@ -504,6 +504,8 @@ private:
 	BoundStatement Bind(MergeIntoStatement &stmt);
 	BoundStatement Bind(ConnectStatement &stmt);
 	BoundStatement Bind(DisconnectStatement &stmt);
+	BoundStatement Bind(CompactStatement &stmt);
+	BoundStatement Bind(CreateUserStatement &stmt);
 	BoundStatement Bind(ExternalResourceStatement &stmt);
 	//! Bind + constant-fold a single EXTERNAL RESOURCE expression (a create param, or the REGISTER handle).
 	Value BindExternalResourceValue(unique_ptr<ParsedExpression> &expr);
