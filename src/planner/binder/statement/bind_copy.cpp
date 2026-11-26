@@ -905,17 +905,16 @@ BoundStatement Binder::Bind(CopyStatement &stmt, CopyToType copy_to_type) {
 			options.emplace_back(StringUtil::Lower(option_name.GetIdentifierName()), option_values);
 		}
 		for (auto &[option_name, option_expression] : stmt.info->parsed_options) {
-			options.emplace_back(
-			    StringUtil::Lower(option_name.GetIdentifierName()),
-			    BindCopyOption(context, *this, option_name, option_expression,
-			                   TableFunctionBinder::IdentifierConversionPolicy::FOLLOW_SETTING));
+			options.emplace_back(StringUtil::Lower(option_name.GetIdentifierName()),
+			                     BindCopyOption(context, *this, option_name, option_expression,
+			                                    TableFunctionBinder::IdentifierConversionPolicy::FOLLOW_SETTING));
 		}
 		std::sort(options.begin(), options.end(),
 		          [](const pair<string, vector<Value>> &a, const pair<string, vector<Value>> &b) {
 			          return a.first < b.first;
 		          });
-		result.plan = make_uniq<LogicalCopyFromStdin>(table, std::move(column_indexes), std::move(format),
-		                                              std::move(options));
+		result.plan =
+		    make_uniq<LogicalCopyFromStdin>(table, std::move(column_indexes), std::move(format), std::move(options));
 
 		auto &properties = GetStatementProperties();
 		properties.return_type = StatementReturnType::NOTHING;

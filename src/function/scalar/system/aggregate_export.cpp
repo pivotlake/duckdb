@@ -900,13 +900,14 @@ unique_ptr<ParsedExpression> ExportAggregateFunction::StateToSQL(const LogicalTy
 	} catch (const NotImplementedException &) {
 		return nullptr;
 	}
-	arguments.push_back(
-	    make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "list_value"), std::move(constant_arguments)));
+	arguments.push_back(make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "list_value"),
+	                                                  std::move(constant_arguments)));
 	auto orders = info->properties.find("order_bys");
 	if (orders != info->properties.end()) {
 		arguments.push_back(ConstantExpression::FromValue(orders->second));
 	}
-	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "to_aggregate_state"), std::move(arguments));
+	return make_uniq<FunctionExpression>(QualifiedName(SYSTEM_CATALOG, "main", "to_aggregate_state"),
+	                                     std::move(arguments));
 }
 
 void ExportAggregateFunction::GetSortedStateOrders(const LogicalType &state_type,
