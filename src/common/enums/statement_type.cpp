@@ -71,6 +71,10 @@ string StatementTypeToString(StatementType type) {
 		return "CONNECT";
 	case StatementType::DISCONNECT_STATEMENT:
 		return "DISCONNECT";
+	case StatementType::COMPACT_STATEMENT:
+		return "COMPACT";
+	case StatementType::CREATE_USER_STATEMENT:
+		return "CREATE_USER";
 	case StatementType::EXTERNAL_RESOURCE_STATEMENT:
 		return "EXTERNAL_RESOURCE";
 	case StatementType::PASSTHROUGH_STATEMENT:

@@ -862,6 +862,21 @@ static const TransformChildPlan FRAME_CHILDREN_TimeZone[] = {{PEGRuleId::WithOrW
                                                               {0, TRANSFORM_PATH_END, 0},
                                                               {0, TRANSFORM_PATH_END, 0}}};
 static const TransformFramePlan FRAME_PLAN_TimeZone = {FRAME_CHILDREN_TimeZone, 1, 1, false, 0, {}};
+static const TransformChildPlan FRAME_CHILDREN_CompactStatement[] = {{PEGRuleId::CompactFinal,
+                                                                      TransformChildKind::OPTIONAL,
+                                                                      2,
+                                                                      1,
+                                                                      false,
+                                                                      {0, TRANSFORM_PATH_END, 0},
+                                                                      {0, TRANSFORM_PATH_END, 0}},
+                                                                     {PEGRuleId::QualifiedName,
+                                                                      TransformChildKind::REQUIRED,
+                                                                      1,
+                                                                      0,
+                                                                      false,
+                                                                      {0, TRANSFORM_PATH_END, 0},
+                                                                      {0, TRANSFORM_PATH_END, 0}}};
+static const TransformFramePlan FRAME_PLAN_CompactStatement = {FRAME_CHILDREN_CompactStatement, 2, 2, false, 0, {}};
 static const TransformChildPlan FRAME_CHILDREN_ConnectStatement[] = {{PEGRuleId::SessionTarget,
                                                                       TransformChildKind::OPTIONAL,
                                                                       1,
@@ -2184,6 +2199,22 @@ static const TransformChildPlan FRAME_CHILDREN_EnumStringLiteralList[] = {{PEGRu
                                                                            {0, TRANSFORM_PATH_END, 0}}};
 static const TransformFramePlan FRAME_PLAN_EnumStringLiteralList = {
     FRAME_CHILDREN_EnumStringLiteralList, 1, 1, true, 0, {}};
+static const TransformChildPlan FRAME_CHILDREN_CreateUserStatement[] = {{PEGRuleId::CreateUserPassword,
+                                                                         TransformChildKind::OPTIONAL,
+                                                                         3,
+                                                                         1,
+                                                                         false,
+                                                                         {0, TRANSFORM_PATH_END, 0},
+                                                                         {0, TRANSFORM_PATH_END, 0}},
+                                                                        {PEGRuleId::ColId,
+                                                                         TransformChildKind::REQUIRED,
+                                                                         2,
+                                                                         0,
+                                                                         false,
+                                                                         {0, TRANSFORM_PATH_END, 0},
+                                                                         {0, TRANSFORM_PATH_END, 0}}};
+static const TransformFramePlan FRAME_PLAN_CreateUserStatement = {
+    FRAME_CHILDREN_CreateUserStatement, 2, 2, false, 0, {}};
 static const TransformChildPlan FRAME_CHILDREN_CreateViewStmt[] = {{PEGRuleId::SelectStatementInternal,
                                                                     TransformChildKind::REQUIRED,
                                                                     8,
@@ -7598,6 +7629,10 @@ static const TransformFrameOps GENERATED_FRAME_OPS[] = {
      &PEGTransformerFactory::FinalizeWithRuleTrampoline, &FRAME_PLAN_Leaf},
     {"WithoutRule", &PEGTransformerFactory::InitializePlannedTrampoline,
      &PEGTransformerFactory::FinalizeWithoutRuleTrampoline, &FRAME_PLAN_Leaf},
+    {"CompactStatement", &PEGTransformerFactory::InitializePlannedTrampoline,
+     &PEGTransformerFactory::FinalizeCompactStatementTrampoline, &FRAME_PLAN_CompactStatement},
+    {"CompactFinal", &PEGTransformerFactory::InitializePlannedTrampoline,
+     &PEGTransformerFactory::FinalizeCompactFinalTrampoline, &FRAME_PLAN_Leaf},
     {"ConnectStatement", &PEGTransformerFactory::InitializePlannedTrampoline,
      &PEGTransformerFactory::FinalizeConnectStatementTrampoline, &FRAME_PLAN_ConnectStatement},
     {"DisconnectStatement", &PEGTransformerFactory::InitializePlannedTrampoline,
@@ -8068,6 +8103,10 @@ static const TransformFrameOps GENERATED_FRAME_OPS[] = {
      &PEGTransformerFactory::FinalizeEnumSelectTypeTrampoline, &FRAME_PLAN_ArrayParensSelect},
     {"EnumStringLiteralList", &PEGTransformerFactory::InitializePlannedTrampoline,
      &PEGTransformerFactory::FinalizeEnumStringLiteralListTrampoline, &FRAME_PLAN_EnumStringLiteralList},
+    {"CreateUserStatement", &PEGTransformerFactory::InitializePlannedTrampoline,
+     &PEGTransformerFactory::FinalizeCreateUserStatementTrampoline, &FRAME_PLAN_CreateUserStatement},
+    {"CreateUserPassword", &PEGTransformerFactory::InitializePlannedTrampoline,
+     &PEGTransformerFactory::FinalizeCreateUserPasswordTrampoline, &FRAME_PLAN_Leaf},
     {"CreateViewStmt", &PEGTransformerFactory::InitializePlannedTrampoline,
      &PEGTransformerFactory::FinalizeCreateViewStmtTrampoline, &FRAME_PLAN_CreateViewStmt},
     {"CreateRecursive", &PEGTransformerFactory::InitializePlannedTrampoline,
@@ -11045,6 +11084,24 @@ PEGTransformerFactory::FinalizeWithoutRuleTrampoline(PEGTransformer &transformer
 }
 
 arena_ptr<TransformResultValue>
+PEGTransformerFactory::FinalizeCompactStatementTrampoline(PEGTransformer &transformer,
+                                                          GeneratedTransformProcess &process) {
+	auto qualified_name = process.TakeResult<QualifiedName>(0);
+	optional<bool> compact_final {};
+	if (process.child_results[1]) {
+		compact_final = process.TakeResult<bool>(1);
+	}
+	auto result = TransformCompactStatement(transformer, qualified_name, compact_final);
+	return transformer.MakeResult<unique_ptr<SQLStatement>>(std::move(result));
+}
+
+arena_ptr<TransformResultValue>
+PEGTransformerFactory::FinalizeCompactFinalTrampoline(PEGTransformer &transformer, GeneratedTransformProcess &process) {
+	auto result = TransformCompactFinal(transformer);
+	return transformer.MakeResult<bool>(result);
+}
+
+arena_ptr<TransformResultValue>
 PEGTransformerFactory::FinalizeConnectStatementTrampoline(PEGTransformer &transformer,
                                                           GeneratedTransformProcess &process) {
 	optional<unique_ptr<ConnectInfo>> session_target {};
@@ -13135,6 +13192,27 @@ PEGTransformerFactory::FinalizeEnumStringLiteralListTrampoline(PEGTransformer &t
 	}
 	auto result = TransformEnumStringLiteralList(transformer, string_literal, array_bounds);
 	return transformer.MakeResult<unique_ptr<CreateTypeInfo>>(std::move(result));
+}
+
+arena_ptr<TransformResultValue>
+PEGTransformerFactory::FinalizeCreateUserStatementTrampoline(PEGTransformer &transformer,
+                                                             GeneratedTransformProcess &process) {
+	auto col_id = process.TakeResult<Identifier>(0);
+	optional<string> create_user_password {};
+	if (process.child_results[1]) {
+		create_user_password = process.TakeResult<string>(1);
+	}
+	auto result = TransformCreateUserStatement(transformer, col_id, create_user_password);
+	return transformer.MakeResult<unique_ptr<SQLStatement>>(std::move(result));
+}
+
+arena_ptr<TransformResultValue>
+PEGTransformerFactory::FinalizeCreateUserPasswordTrampoline(PEGTransformer &transformer,
+                                                            GeneratedTransformProcess &process) {
+	auto &list_pr = process.parse_result.Cast<ListParseResult>();
+	auto string_literal = TransformStringLiteral(transformer, list_pr.GetChild(1));
+	auto result = TransformCreateUserPassword(transformer, string_literal);
+	return transformer.MakeResult<string>(result);
 }
 
 arena_ptr<TransformResultValue>

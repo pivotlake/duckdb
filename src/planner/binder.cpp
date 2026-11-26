@@ -131,6 +131,10 @@ BoundStatement Binder::Bind(SQLStatement &statement) {
 		return Bind(statement.Cast<ConnectStatement>());
 	case StatementType::DISCONNECT_STATEMENT:
 		return Bind(statement.Cast<DisconnectStatement>());
+	case StatementType::COMPACT_STATEMENT:
+		return Bind(statement.Cast<CompactStatement>());
+	case StatementType::CREATE_USER_STATEMENT:
+		return Bind(statement.Cast<CreateUserStatement>());
 	case StatementType::EXTERNAL_RESOURCE_STATEMENT:
 		return Bind(statement.Cast<ExternalResourceStatement>());
 	default: // LCOV_EXCL_START

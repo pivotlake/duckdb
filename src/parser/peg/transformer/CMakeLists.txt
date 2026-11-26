@@ -12,7 +12,9 @@ add_library_unity(
   transform_checkpoint.cpp
   transform_comment.cpp
   transform_common.cpp
+  transform_compact.cpp
   transform_connect.cpp
+  transform_create_user.cpp
   transform_external_resource.cpp
   transform_external_resource_source.cpp
   transform_copy.cpp

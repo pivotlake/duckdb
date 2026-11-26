@@ -5,6 +5,7 @@ TopLevelStatement <- Statement? (';'+ / EndOfInput)
 Statement <-
 	ExternalResourceStatement /
 	ExtensionRepositoryStatement /
+	CreateUserStatement /
 	CreateStatement /
 	SelectStatement /
 	SetStatement /
@@ -38,7 +39,8 @@ Statement <-
 	AnalyzeStatement /
 	MergeIntoStatement /
 	ConnectStatement /
-	DisconnectStatement
+	DisconnectStatement /
+	CompactStatement
 
 AnalyzeKeyword <- 'ANALYZE' / 'ANALYSE'
 

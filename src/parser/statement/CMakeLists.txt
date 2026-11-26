@@ -10,6 +10,8 @@ add_library_unity(
   copy_database_statement.cpp
   create_statement.cpp
   detach_statement.cpp
+  compact_statement.cpp
+  create_user_statement.cpp
   disconnect_statement.cpp
   passthrough_statement.cpp
   delete_statement.cpp
