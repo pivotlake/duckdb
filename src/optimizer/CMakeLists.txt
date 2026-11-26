@@ -49,6 +49,7 @@ add_library_unity(
   partitioned_execution.cpp
   join_elimination.cpp
   regex_range_filter.cpp
+  remove_derived_groups.cpp
   remove_duplicate_groups.cpp
   remove_redundant_order_keys.cpp
   remove_unused_columns.cpp
