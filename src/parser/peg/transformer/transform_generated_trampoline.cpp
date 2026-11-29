@@ -856,7 +856,7 @@ static const TransformChildPlan FRAME_CHILDREN_64[] = {{PEGRuleId::CompactFinal,
                                                         false,
                                                         {0, TRANSFORM_PATH_END, 0},
                                                         {0, TRANSFORM_PATH_END, 0}},
-                                                       {PEGRuleId::QualifiedName,
+                                                       {PEGRuleId::BaseTableName,
                                                         TransformChildKind::REQUIRED,
                                                         1,
                                                         0,
@@ -10861,12 +10861,12 @@ PEGTransformerFactory::FinalizeWithoutRuleTrampoline(PEGTransformer &transformer
 arena_ptr<TransformResultValue>
 PEGTransformerFactory::FinalizeCompactStatementTrampoline(PEGTransformer &transformer,
                                                           GeneratedTransformProcess &process) {
-	auto qualified_name = process.TakeResult<QualifiedName>(0);
+	auto base_table_name = process.TakeResult<unique_ptr<BaseTableRef>>(0);
 	optional<bool> compact_final {};
 	if (process.child_results[1]) {
 		compact_final = process.TakeResult<bool>(1);
 	}
-	auto result = TransformCompactStatement(transformer, qualified_name, compact_final);
+	auto result = TransformCompactStatement(transformer, std::move(base_table_name), compact_final);
 	return transformer.MakeResult<unique_ptr<SQLStatement>>(std::move(result));
 }
 

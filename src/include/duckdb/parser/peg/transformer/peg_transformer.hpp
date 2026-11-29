@@ -2979,7 +2979,7 @@ public:
 	static bool TransformWithRule(PEGTransformer &transformer);
 	static bool TransformWithoutRule(PEGTransformer &transformer);
 	static unique_ptr<SQLStatement> TransformCompactStatement(PEGTransformer &transformer,
-	                                                          const QualifiedName &qualified_name,
+	                                                          unique_ptr<BaseTableRef> base_table_name,
 	                                                          const optional<bool> &compact_final);
 	static bool TransformCompactFinal(PEGTransformer &transformer);
 	static unique_ptr<SQLStatement> TransformConnectStatement(PEGTransformer &transformer,
