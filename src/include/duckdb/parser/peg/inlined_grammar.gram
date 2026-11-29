@@ -1185,7 +1185,7 @@ CommentColumn <- 'COLUMN'
 CommentValue <- NullLiteral / StringLiteralValue
 StringLiteralValue <- StringLiteral
 
-CompactStatement <- 'COMPACT' QualifiedName CompactFinal?
+CompactStatement <- 'COMPACT' BaseTableName CompactFinal?
 CompactFinal <- 'FINAL'
 
 ConnectStatement <- 'CONNECT' SessionTarget?
