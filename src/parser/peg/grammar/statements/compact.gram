@@ -1,2 +1,2 @@
-CompactStatement <- 'COMPACT' QualifiedName CompactFinal?
+CompactStatement <- 'COMPACT' BaseTableName CompactFinal?
 CompactFinal <- 'FINAL'
