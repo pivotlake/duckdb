@@ -12,10 +12,13 @@
 #include "duckdb/planner/logical_operator.hpp"
 #include "duckdb/planner/logical_operator_visitor.hpp"
 #include "duckdb/common/enums/optimizer_type.hpp"
+#include "duckdb/common/optional.hpp"
+#include "duckdb/common/set.hpp"
 
 #include <functional>
 
 namespace duckdb {
+class ScalarFunctionCatalogEntry;
 class Binder;
 class FilterStatisticsOptimizer;
 class SQLStatement;
@@ -62,6 +65,11 @@ public:
 
 private:
 	unique_ptr<LogicalOperator> plan;
+	//! [pivot] Whether every optimizer is disabled, and the ones the configuration disables, read on first use
+	optional<bool> all_optimizers_disabled;
+	set<OptimizerType> disabled_optimizers;
+	//! [pivot] The built-in scalar functions this optimizer has looked up by name
+	identifier_map_t<reference<const ScalarFunctionCatalogEntry>> scalar_functions;
 
 private:
 	unique_ptr<Expression> BindScalarFunction(const Identifier &name, vector<unique_ptr<Expression>> children,

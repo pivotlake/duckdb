@@ -265,8 +265,20 @@ BindResult ExpressionBinder::TryBindLambdaOrJson(FunctionExpression &function, i
 CatalogEntry &ExpressionBinder::BindFunction(FunctionExpression &function) {
 	QueryErrorContext error_context(function.GetQueryLocation());
 
+	// [pivot] An unqualified name resolves to the same entry for the whole binder
+	auto &function_name = function.GetQualifiedName();
+	const bool is_unqualified = function_name.Catalog().empty() && function_name.Schema().empty();
+	if (is_unqualified) {
+		auto resolved = resolved_functions.find(function.FunctionName());
+		if (resolved != resolved_functions.end()) {
+			return resolved->second.get();
+		}
+	}
 	ColumnQualifier qualifier(binder, lambda_bindings);
 	auto func = qualifier.QualifyFunction(function);
+	if (func && is_unqualified) {
+		resolved_functions.emplace(function.FunctionName(), *func);
+	}
 	if (!func) {
 		auto bound_name = Binder::BindTableName(binder.EntryRetriever(), function.GetQualifiedName());
 		// function was not found - check if we this is a table function (to throw a more helpful error message)
