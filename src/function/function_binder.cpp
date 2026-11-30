@@ -527,6 +527,61 @@ FunctionBinder::MatchOverload(optional_ptr<ClientContext> context, idx_t overloa
 	return binding;
 }
 
+//! The cost of a call that passes every argument by position, or nothing if the overload cannot take it. Agrees
+//! with MatchOverload on the shape and the casts, and leaves the templates to it
+static optional<idx_t> PositionalMatchCost(optional_ptr<ClientContext> context, const SimpleFunction &function,
+                                           const FunctionCallArguments &call, bool explicit_casts) {
+	const auto &sig = function.GetSignature();
+	const auto received_count = call.GetArgumentCount();
+	const auto parameter_count = sig.GetParameterCount();
+	idx_t accepted_positional_count = 0;
+	optional_idx args_idx;
+	bool has_kwargs = false;
+	for (idx_t i = 0; i < parameter_count; i++) {
+		auto &param = sig.GetParameter(i);
+		if (param.AcceptsPosition() && accepted_positional_count == i) {
+			accepted_positional_count++;
+		}
+		if (param.GetKind() == FunctionParameterKind::VAR_POSITIONAL) {
+			args_idx = i;
+		} else if (param.GetKind() == FunctionParameterKind::VAR_KEYWORD) {
+			has_kwargs = true;
+		}
+		if (param.IsVariadic() || param.HasDefaultValue()) {
+			continue;
+		}
+		if (!param.AcceptsPosition() || i >= received_count) {
+			return nullopt;
+		}
+	}
+	if (!args_idx.IsValid() && !has_kwargs && received_count > parameter_count) {
+		return nullopt;
+	}
+	if (!args_idx.IsValid() && received_count > accepted_positional_count) {
+		return nullopt;
+	}
+
+	idx_t cost = 0;
+	bool has_unknown_argument = false;
+	for (idx_t i = 0; i < received_count; i++) {
+		auto &arg_type = call.GetArgument(i).type;
+		if (arg_type.id() == LogicalTypeId::UNKNOWN) {
+			has_unknown_argument = true;
+			continue;
+		}
+		if (explicit_casts) {
+			continue;
+		}
+		auto param_idx = i < accepted_positional_count ? i : args_idx.GetIndex();
+		int64_t cast_cost = ImplicitCastCost(context, arg_type, sig.GetParameter(param_idx).GetType());
+		if (cast_cost < 0) {
+			return nullopt;
+		}
+		cost += static_cast<idx_t>(cast_cost);
+	}
+	return has_unknown_argument ? 0 : cost;
+}
+
 FunctionBindResult FunctionBinder::SelectFunction(optional_ptr<ClientContext> context, const BaseFunctionSet &functions,
                                                   const FunctionCallArguments &call, bool explicit_casts,
                                                   optional_ptr<const DecimalWidthLimit> decimal_width_limit) {
@@ -542,8 +597,29 @@ FunctionBindResult FunctionBinder::SelectFunction(optional_ptr<ClientContext> co
 
 	// Try to match each overload, keeping the ones that match at the lowest cost
 	vector<FunctionBinding> cheapest;
+	if (call.GetPositionalCount() == call.GetArgumentCount()) {
+		// Only an overload that can still win is matched in full
+		for (idx_t overload = 0; overload < functions.GetOverloadCount(); overload++) {
+			auto cost = PositionalMatchCost(context, functions.GetOverload(overload), call, explicit_casts);
+			if (!cost || (!cheapest.empty() && cheapest[0].cost < *cost)) {
+				continue;
+			}
+			auto match = MatchOverload(context, overload, functions.GetSharedOverload(overload), call, explicit_casts,
+			                           decimal_width_limit);
+			auto binding = std::get_if<FunctionBinding>(&match);
+			if (!binding) {
+				continue;
+			}
+			if (!cheapest.empty() && *binding < cheapest[0]) {
+				cheapest.clear();
+			}
+			cheapest.push_back(std::move(*binding));
+		}
+	}
+	// No overload matched, or the call names arguments: every overload is matched in full, which also says why not
+	const bool selected = !cheapest.empty();
 	vector<FunctionMismatch> mismatches;
-	for (idx_t overload = 0; overload < functions.GetOverloadCount(); overload++) {
+	for (idx_t overload = 0; !selected && overload < functions.GetOverloadCount(); overload++) {
 		auto match = MatchOverload(context, overload, functions.GetSharedOverload(overload), call, explicit_casts,
 		                           decimal_width_limit);
 		auto binding = std::get_if<FunctionBinding>(&match);
