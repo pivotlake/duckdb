@@ -237,7 +237,10 @@ void ColumnQualifier::QualifyColumnNames(unique_ptr<ParsedExpression> &expr, vec
 	case ExpressionType::FUNCTION: {
 		// Special-handling for lambdas, which are inside function expressions.
 		auto &function = expr->Cast<FunctionExpression>();
-		if (!ExpressionBinder::IsUnnestFunction(function.FunctionName())) {
+		// [pivot] Only a qualified name can be rewritten here, so an unqualified one is not looked up
+		auto &function_name = function.GetQualifiedName();
+		const bool is_qualified = !function_name.Catalog().empty() || !function_name.Schema().empty();
+		if (is_qualified && !ExpressionBinder::IsUnnestFunction(function.FunctionName())) {
 			QualifyFunction(function);
 		}
 		if (function.IsLambdaFunction()) {

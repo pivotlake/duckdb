@@ -130,6 +130,14 @@ static void ClearProjectionMaps(LogicalOperator &op) {
 	}
 }
 
+//! [pivot] Whether no operator of the plan has several children, so the plan has no join
+static bool IsSingleInputPlan(const LogicalOperator &op) {
+	if (op.children.size() > 1) {
+		return false;
+	}
+	return op.children.empty() || IsSingleInputPlan(*op.children[0]);
+}
+
 static bool ContainsDataSource(const LogicalOperator &op) {
 	if (op.type == LogicalOperatorType::LOGICAL_GET) {
 		return true;
@@ -202,6 +210,9 @@ void Optimizer::RunBuiltInOptimizers() {
 	// only, becomes a SEMI join on that relation when repeated rows do not matter. Runs before filter pushdown,
 	// which then pushes the remaining filters below the SEMI join
 	RunOptimizer(OptimizerType::JOIN_TO_SEMI_JOIN, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			return;
+		}
 		JoinSimplification join_simplification(context, JoinSimplificationPhase::BEFORE_FILTER_PUSHDOWN);
 		join_simplification.Optimize(plan);
 	});
@@ -287,6 +298,10 @@ void Optimizer::RunBuiltInOptimizers() {
 	aggregate_rewriter.VisitOperator(plan);
 
 	RunOptimizer(OptimizerType::DISJUNCTIVE_JOIN_REWRITER, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			plan->ResolveOperatorTypes();
+			return;
+		}
 		DisjunctiveJoinRewriter disjunctive_join_rewriter(binder);
 		plan = disjunctive_join_rewriter.Optimize(std::move(plan));
 	});
@@ -344,6 +359,9 @@ void Optimizer::RunBuiltInOptimizers() {
 
 	// Simplifies FULL OUTER -> LEFT/RIGHT OUTER -> INNER if NULLs are filtered anyway
 	RunOptimizer(OptimizerType::OUTER_JOIN_SIMPLIFICATION, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			return;
+		}
 		JoinSimplification join_simplification(context, JoinSimplificationPhase::AFTER_FILTER_PUSHDOWN);
 		join_simplification.Optimize(plan);
 	});
@@ -364,6 +382,9 @@ void Optimizer::RunBuiltInOptimizers() {
 	// then we perform the join ordering optimization
 	// this also rewrites cross products + filters into joins and performs filter pushdowns
 	RunOptimizer(OptimizerType::JOIN_ORDER, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			return;
+		}
 		JoinOrderOptimizer optimizer(context);
 		plan = optimizer.Optimize(std::move(plan));
 	});
@@ -459,6 +480,9 @@ void Optimizer::RunBuiltInOptimizers() {
 	// time and could cause incorrect deduplication of scans across a DML boundary.
 	if (!plan->CTEContainsDML()) {
 		RunOptimizer(OptimizerType::COMMON_SUBPLAN, [&]() {
+			if (IsSingleInputPlan(*plan)) {
+				return;
+			}
 			CommonSubplanOptimizer common_subplan_optimizer(*this);
 			plan = common_subplan_optimizer.Optimize(std::move(plan));
 		});

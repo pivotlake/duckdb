@@ -2191,7 +2191,38 @@ bool IntegerLiteral::FitsInType(const LogicalType &type, const LogicalType &targ
 	auto &info = type.GetTypeInfo();
 	D_ASSERT(info.type == LogicalTypeInfoType::INTEGER_LITERAL_TYPE_INFO);
 	auto &literal_info = info.Cast<IntegerLiteralTypeInfo>();
-	return literal_info.constant_value.DefaultTryCastAs(target).has_value();
+	auto &constant = literal_info.constant_value;
+	// [pivot] A literal that is at most a BIGINT is compared with the bounds of the target type
+	const bool is_small_literal = constant.type().id() == LogicalTypeId::TINYINT ||
+	                              constant.type().id() == LogicalTypeId::SMALLINT ||
+	                              constant.type().id() == LogicalTypeId::INTEGER ||
+	                              constant.type().id() == LogicalTypeId::BIGINT;
+	if (is_small_literal && !constant.IsNull()) {
+		const auto value = constant.GetValue<int64_t>();
+		switch (target.id()) {
+		case LogicalTypeId::TINYINT:
+			return value >= NumericLimits<int8_t>::Minimum() && value <= NumericLimits<int8_t>::Maximum();
+		case LogicalTypeId::SMALLINT:
+			return value >= NumericLimits<int16_t>::Minimum() && value <= NumericLimits<int16_t>::Maximum();
+		case LogicalTypeId::INTEGER:
+			return value >= NumericLimits<int32_t>::Minimum() && value <= NumericLimits<int32_t>::Maximum();
+		case LogicalTypeId::BIGINT:
+		case LogicalTypeId::HUGEINT:
+			return true;
+		case LogicalTypeId::UTINYINT:
+			return value >= 0 && value <= NumericLimits<uint8_t>::Maximum();
+		case LogicalTypeId::USMALLINT:
+			return value >= 0 && value <= NumericLimits<uint16_t>::Maximum();
+		case LogicalTypeId::UINTEGER:
+			return value >= 0 && value <= NumericLimits<uint32_t>::Maximum();
+		case LogicalTypeId::UBIGINT:
+		case LogicalTypeId::UHUGEINT:
+			return value >= 0;
+		default:
+			break;
+		}
+	}
+	return constant.DefaultTryCastAs(target).has_value();
 }
 
 LogicalType LogicalType::INTEGER_LITERAL(const Value &constant) { // NOLINT

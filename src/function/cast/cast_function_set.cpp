@@ -217,6 +217,11 @@ static auto RelaxedTypeMatch(MAP &map, const LogicalType &type) -> decltype(map.
 struct MapCastInfo : public BindCastInfo {
 public:
 	optional_ptr<const MapCastNode> GetEntry(const LogicalType &source, const LogicalType &target) const {
+		// [pivot] Most source types have no registered cast
+		if (!has_source_type_id[static_cast<uint8_t>(source.id())] &&
+		    !has_source_type_id[static_cast<uint8_t>(LogicalTypeId::ANY)]) {
+			return nullptr;
+		}
 		auto source_type_id_entry = casts.find(source.id());
 		if (source_type_id_entry == casts.end()) {
 			source_type_id_entry = casts.find(LogicalTypeId::ANY);
@@ -269,10 +274,13 @@ public:
 
 	void AddEntry(const LogicalType &source, const LogicalType &target, MapCastNode node) {
 		casts[source.id()][source][target.id()].insert(make_pair(target, std::move(node)));
+		has_source_type_id[static_cast<uint8_t>(source.id())] = true;
 	}
 
 private:
 	type_id_map_t<type_map_t<type_id_map_t<type_map_t<MapCastNode>>>> casts;
+	//! [pivot] Whether `casts` has an entry for the source type id
+	bool has_source_type_id[256] = {};
 };
 
 bool CastFunctionSet::HasRegisteredCast(const LogicalType &source, const LogicalType &target) const {
