@@ -145,6 +145,19 @@ static bool IsSingleInputPlan(const LogicalOperator &op) {
 	return op.children.empty() || IsSingleInputPlan(*op.children[0]);
 }
 
+//! [pivot] Whether an operator of the given type is in the plan
+static bool ContainsOperatorType(const LogicalOperator &op, LogicalOperatorType type) {
+	if (op.type == type) {
+		return true;
+	}
+	for (auto &child : op.children) {
+		if (ContainsOperatorType(*child, type)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ContainsDataSource(const LogicalOperator &op) {
 	if (op.type == LogicalOperatorType::LOGICAL_GET) {
 		return true;
@@ -305,7 +318,8 @@ void Optimizer::RunBuiltInOptimizers() {
 	aggregate_rewriter.VisitOperator(plan);
 
 	RunOptimizer(OptimizerType::DISJUNCTIVE_JOIN_REWRITER, [&]() {
-		if (IsSingleInputPlan(*plan)) {
+		// [pivot] The rewriter only changes joins on an arbitrary condition
+		if (!ContainsOperatorType(*plan, LogicalOperatorType::LOGICAL_ANY_JOIN)) {
 			plan->ResolveOperatorTypes();
 			return;
 		}
