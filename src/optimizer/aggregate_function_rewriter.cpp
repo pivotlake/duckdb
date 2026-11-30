@@ -353,6 +353,9 @@ private:
 		const idx_t aggr_count = aggr.expressions.size();
 
 		unordered_map<idx_t, RewriteInfo> rewrites;
+		// [pivot] The count function of the argument types the previous aggregate counted
+		shared_ptr<const AggregateFunction> count_fun;
+		vector<LogicalType> count_fun_arg_types;
 		for (idx_t i = 0; i < aggr_count; ++i) {
 			auto &expr = aggr.expressions[i];
 			vector<reference<Expression>> bindings;
@@ -374,9 +377,12 @@ private:
 				count_arg_types.push_back(count_arg->GetReturnType());
 				count_args.push_back(std::move(count_arg));
 			}
-			auto count_fun = GetBuiltinAggregateFunction(optimizer.context, CountFun::Name, count_arg_types);
-			auto count_aggr = function_binder.BindAggregateFunction(std::move(count_fun), std::move(count_args),
-			                                                        nullptr, AggregateType::NON_DISTINCT);
+			if (!count_fun || count_fun_arg_types != count_arg_types) {
+				count_fun = GetBuiltinAggregateFunction(optimizer.context, CountFun::Name, count_arg_types);
+				count_fun_arg_types = count_arg_types;
+			}
+			auto count_aggr = function_binder.BindAggregateFunction(count_fun, std::move(count_args), nullptr,
+			                                                        AggregateType::NON_DISTINCT);
 
 			rewrite_info.count_idx = aggr.expressions.size();
 			rewrites.emplace(i, std::move(rewrite_info));
