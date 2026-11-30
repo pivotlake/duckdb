@@ -186,6 +186,14 @@ static bool ContainsDML(const LogicalOperator &op) {
 	return false;
 }
 
+//! [pivot] Whether no operator of the plan has several children, so the plan has no join
+static bool IsSingleInputPlan(const LogicalOperator &op) {
+	if (op.children.size() > 1) {
+		return false;
+	}
+	return op.children.empty() || IsSingleInputPlan(*op.children[0]);
+}
+
 static bool ContainsDataSource(const LogicalOperator &op) {
 	if (op.type == LogicalOperatorType::LOGICAL_GET) {
 		return true;
@@ -357,6 +365,9 @@ void Optimizer::RunBuiltInOptimizers() {
 
 	// Simplifies FULL OUTER -> LEFT/RIGHT OUTER -> INNER if NULLs are filtered anyway
 	RunOptimizer(OptimizerType::OUTER_JOIN_SIMPLIFICATION, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			return;
+		}
 		OuterJoinSimplification outer_join_simplification;
 		outer_join_simplification.VisitOperator(*plan);
 	});
@@ -364,6 +375,9 @@ void Optimizer::RunBuiltInOptimizers() {
 	// then we perform the join ordering optimization
 	// this also rewrites cross products + filters into joins and performs filter pushdowns
 	RunOptimizer(OptimizerType::JOIN_ORDER, [&]() {
+		if (IsSingleInputPlan(*plan)) {
+			return;
+		}
 		JoinOrderOptimizer optimizer(context);
 		plan = optimizer.Optimize(std::move(plan));
 	});
@@ -441,6 +455,9 @@ void Optimizer::RunBuiltInOptimizers() {
 	// time and could cause incorrect deduplication of scans across a DML boundary.
 	if (!CTEContainsDML(*plan)) {
 		RunOptimizer(OptimizerType::COMMON_SUBPLAN, [&]() {
+			if (IsSingleInputPlan(*plan)) {
+				return;
+			}
 			CommonSubplanOptimizer common_subplan_optimizer(*this);
 			plan = common_subplan_optimizer.Optimize(std::move(plan));
 		});
