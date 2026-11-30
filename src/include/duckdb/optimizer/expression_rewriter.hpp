@@ -46,6 +46,8 @@ private:
 
 	//! The set of rules as known by the Expression Rewriter
 	vector<unique_ptr<Rule>> rules;
+	//! [pivot] The rewriter that owns the default rules of the connection
+	optional_ptr<ExpressionRewriter> default_rules;
 	optional_ptr<LogicalOperator> op;
 	vector<reference<Rule>> to_apply_rules;
 };

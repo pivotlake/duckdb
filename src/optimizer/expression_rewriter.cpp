@@ -1,5 +1,9 @@
 #include "duckdb/optimizer/expression_rewriter.hpp"
 
+#include "duckdb/main/client_context.hpp"
+#include "duckdb/main/client_context_state.hpp"
+#include "duckdb/main/context.hpp"
+
 #include "duckdb/common/exception.hpp"
 #include "duckdb/function/builtin_function_lookup.hpp"
 #include "duckdb/planner/expression_iterator.hpp"
@@ -19,9 +23,26 @@
 
 namespace duckdb {
 
+//! [pivot] The rewriter that owns the default rules of a connection. The rules keep no state between expressions,
+//! so every rewriter of the connection applies the same ones.
+struct DefaultRewriteRules : public ClientContextState {
+	explicit DefaultRewriteRules(ClientContext &context) : rewriter(context) {
+	}
+
+	ExpressionRewriter rewriter;
+};
+
 const vector<unique_ptr<Rule>> &ExpressionRewriter::GetRules() {
 	if (!rules.empty()) {
 		return rules;
+	}
+	if (!default_rules) {
+		auto &registered_state = context.GetContext().GetRegisteredState();
+		auto owner = registered_state.GetOrCreate<DefaultRewriteRules>("default_rewrite_rules", context);
+		default_rules = &owner->rewriter;
+	}
+	if (default_rules.get() != this) {
+		return default_rules->GetRules();
 	}
 	rules.push_back(make_uniq<ConstantOrderNormalizationRule>(*this));
 	rules.push_back(make_uniq<ConstantFoldingRule>(*this));
