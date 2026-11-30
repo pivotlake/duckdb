@@ -15,6 +15,7 @@
 #include "duckdb/planner/expression/bound_parameter_expression.hpp"
 #include "duckdb/planner/expression_iterator.hpp"
 #include "duckdb/planner/joinside.hpp"
+#include "duckdb/planner/logical_operator_visitor.hpp"
 #include "duckdb/planner/operator/logical_comparison_join.hpp"
 #include "duckdb/transaction/meta_transaction.hpp"
 #include "duckdb/main/attached_database.hpp"
@@ -104,6 +105,21 @@ static void RewriteTriggersToDependent(Binder &binder, LogicalOperator &op) {
 		dep_join->children.push_back(std::move(trig.children[1]));
 		op.children[i] = std::move(dep_join);
 	}
+}
+
+//! [pivot] Whether the plan has an operator with several children or a subquery expression. A plan with neither has
+//! nothing for the dependent join planner to plan.
+static bool HasJoinOrSubquery(LogicalOperator &op) {
+	if (op.children.size() > 1) {
+		return true;
+	}
+	bool has_subquery = false;
+	LogicalOperatorVisitor::EnumerateExpressions(
+	    op, [&](unique_ptr<Expression> *expr) { has_subquery = has_subquery || (*expr)->HasSubquery(); });
+	if (has_subquery) {
+		return true;
+	}
+	return !op.children.empty() && HasJoinOrSubquery(*op.children[0]);
 }
 
 static void CheckTreeDepth(const LogicalOperator &op, idx_t max_depth, idx_t depth = 0) {
@@ -254,7 +270,9 @@ void Planner::CreatePlan(SQLStatement &statement) {
 		// A LogicalPlanStatement carries an already planned (and possibly optimized) plan
 		if (statement.type != StatementType::LOGICAL_PLAN_STATEMENT) {
 			RewriteTriggersToDependent(*this->binder, *this->plan);
-			RecursiveDependentJoinPlanner::Plan(*this->binder, this->plan);
+			if (HasJoinOrSubquery(*this->plan)) {
+				RecursiveDependentJoinPlanner::Plan(*this->binder, this->plan);
+			}
 			this->plan = FlattenDependentJoins::DecorrelateIndependent(*this->binder, std::move(this->plan));
 		}
 		D_ASSERT(!ContainsDependentJoin(*this->plan));
