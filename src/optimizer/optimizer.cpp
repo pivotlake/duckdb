@@ -1,4 +1,7 @@
 #include "duckdb/optimizer/optimizer.hpp"
+
+#include "duckdb/catalog/catalog.hpp"
+#include "duckdb/catalog/catalog_entry/scalar_function_catalog_entry.hpp"
 #include "duckdb/optimizer/duplicate_eliminated_domain_optimizer.hpp"
 
 #include "duckdb/common/enums/optimizer_type.hpp"
@@ -82,7 +85,11 @@ ClientContext &Optimizer::GetContext() {
 }
 
 bool Optimizer::OptimizerDisabled(OptimizerType type) {
-	return OptimizerDisabled(context, type);
+	if (!all_optimizers_disabled) {
+		all_optimizers_disabled = !Settings::Get<EnableOptimizerSetting>(context);
+		disabled_optimizers = DBConfig::GetConfig(context).GetDisabledOptimizers();
+	}
+	return *all_optimizers_disabled || disabled_optimizers.find(type) != disabled_optimizers.end();
 }
 
 bool Optimizer::OptimizerDisabled(ClientContext &context_p, OptimizerType type) {
@@ -761,8 +768,15 @@ unique_ptr<Expression> Optimizer::BindScalarFunction(const Identifier &name, vec
                                                      Identifier alias) {
 	FunctionBinder binder(context);
 	ErrorData error;
-	auto expr = binder.BindScalarFunction(Identifier::DefaultSchema(), name, std::move(children), error, false, nullptr,
-	                                      std::move(alias));
+	auto function = scalar_functions.find(name);
+	if (function == scalar_functions.end()) {
+		auto &system_catalog = Catalog::GetSystemCatalog(context);
+		auto &entry = system_catalog.GetEntry<ScalarFunctionCatalogEntry>(
+		    context, QualifiedName(system_catalog.GetName(), Identifier::DefaultSchema(), name));
+		function = scalar_functions.emplace(name, entry).first;
+	}
+	auto expr =
+	    binder.BindScalarFunction(function->second.get(), std::move(children), error, false, nullptr, std::move(alias));
 	if (error.HasError()) {
 		throw InternalException("Optimizer exception - failed to bind function %s: %s", name, error.Message());
 	}

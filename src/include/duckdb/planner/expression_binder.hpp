@@ -270,6 +270,8 @@ public:
 private:
 	//! Current stack depth
 	idx_t stack_depth = DConstants::INVALID_INDEX;
+	//! [pivot] The catalog entries of the unqualified function names this binder has resolved
+	identifier_map_t<reference<CatalogEntry>> resolved_functions;
 
 	void InitializeStackCheck();
 	StackChecker<ExpressionBinder> StackCheck(const ParsedExpression &expr, idx_t extra_stack = 1);
