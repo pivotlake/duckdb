@@ -239,7 +239,12 @@ void ColumnQualifier::QualifyColumnNames(unique_ptr<ParsedExpression> &expr, vec
 		// Special-handling for lambdas, which are inside function expressions.
 		auto &function = expr->Cast<FunctionExpression>();
 		optional_ptr<CatalogEntry> function_entry;
-		if (!ExpressionBinder::IsUnnestFunction(function.FunctionName())) {
+		// [pivot] Only a qualified name can be rewritten here, so an unqualified one is looked up only when its
+		// entry decides how its arguments are read
+		auto &function_name = function.GetQualifiedName();
+		const bool is_qualified = !function_name.Catalog().empty() || !function_name.Schema().empty();
+		if ((is_qualified || function.IsLambdaFunction()) &&
+		    !ExpressionBinder::IsUnnestFunction(function.FunctionName())) {
 			function_entry = QualifyFunction(function);
 		}
 		// Aggregate arguments use JSON arrows, never lambda parameters.

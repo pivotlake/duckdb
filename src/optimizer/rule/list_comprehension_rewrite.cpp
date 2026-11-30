@@ -164,6 +164,10 @@ vector<Identifier> GetLambdaParameterNames(const BoundFunctionExpression &expr) 
 
 unique_ptr<ListComprehensionMatch> MatchListComprehensionRewrite(ClientContext &context,
                                                                  BoundFunctionExpression &root) {
+	// [pivot] list_transform returns a list, so no other function is looked up
+	if (root.GetReturnType().id() != LogicalTypeId::LIST) {
+		return nullptr;
+	}
 	// Check if expression has a list_transform -> list_filter -> list_transform pattern from list comprehension
 	if (!IsTargetListFunction(context, root, "list_transform")) {
 		return nullptr;

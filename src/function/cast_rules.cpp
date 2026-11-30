@@ -423,7 +423,7 @@ int64_t CastRules::ImplicitCast(const LogicalType &from, const LogicalType &to) 
 		if (!LogicalTypeIsValid(to)) {
 			return -1;
 		}
-		if (to.id() == LogicalTypeId::VARCHAR && to.GetAlias().empty()) {
+		if (to.id() == LogicalTypeId::VARCHAR && !to.HasAlias()) {
 			return 1;
 		}
 		if (to.id() == LogicalTypeId::GEOGRAPHY) {
@@ -451,7 +451,7 @@ int64_t CastRules::ImplicitCast(const LogicalType &from, const LogicalType &to) 
 		return CastRules::ImplicitCast(IntegerLiteral::GetType(from), to);
 	}
 
-	if (from.GetAlias() != to.GetAlias()) {
+	if ((from.HasAlias() || to.HasAlias()) && from.GetAlias() != to.GetAlias()) {
 		// if aliases are different, an implicit cast is not possible
 
 		// Special case: Anything can be cast to a union if the source type is a member of the union
