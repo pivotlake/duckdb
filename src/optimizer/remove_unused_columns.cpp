@@ -1224,7 +1224,7 @@ void RemoveUnusedColumns::WritePushdownExtractColumns(
 static unique_ptr<Expression> ConstructStructExtractFromPath(ClientContext &context, unique_ptr<Expression> target,
                                                              const ColumnIndex &path) {
 	auto &struct_type = target->GetReturnType();
-	D_ASSERT(struct_type.id() == LogicalTypeId::STRUCT);
+	D_ASSERT(struct_type.id() == LogicalTypeId::STRUCT || struct_type.id() == LogicalTypeId::VARIANT);
 	reference<const LogicalType> type_iter(struct_type);
 	reference<const ColumnIndex> path_iter(path);
 	while (true) {
@@ -1375,8 +1375,9 @@ void RemoveUnusedColumns::CheckPushdownExtract(LogicalOperator &op) {
 				//! Not a column reference, can't pull up the extract
 				continue;
 			}
-			if (expr.GetReturnType().id() != LogicalTypeId::STRUCT) {
-				//! Extract pull up only supported for STRUCT currently
+			const auto column_type = expr.GetReturnType().id();
+			if (column_type != LogicalTypeId::STRUCT && column_type != LogicalTypeId::VARIANT) {
+				//! Extract pull up only supported for STRUCT and VARIANT currently
 				continue;
 			}
 			if (col.supports_pushdown_extract == PushdownExtractSupport::DISABLED) {
